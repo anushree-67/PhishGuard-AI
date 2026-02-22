@@ -37,7 +37,9 @@ export default function Home() {
       <header className="sticky top-0 z-50 w-full border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
         <div className="container flex h-14 items-center">
           <div className="mr-4 flex">
-            <Logo className="mr-6" />
+            <Link href="/" className="mr-6">
+              <Logo />
+            </Link>
           </div>
           <div className="flex flex-1 items-center justify-end space-x-2">
             <nav className="flex items-center space-x-2">
@@ -116,7 +118,9 @@ export default function Home() {
 
       <footer className="border-t py-6">
         <div className="container flex flex-col items-center justify-between gap-4 md:flex-row">
-          <Logo />
+          <Link href="/">
+            <Logo />
+          </Link>
           <p className="text-sm text-muted-foreground">
             &copy; {new Date().getFullYear()} PhishGuard AI. All rights reserved.
           </p>

@@ -61,7 +61,9 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       <div className="hidden border-r bg-muted/40 md:block">
         <div className="flex h-full max-h-screen flex-col gap-2">
           <div className="flex h-14 items-center border-b px-4 lg:h-[60px] lg:px-6">
-            <Logo />
+            <Link href="/">
+              <Logo />
+            </Link>
           </div>
           <div className="flex-1">
             {sidebarContent}
@@ -79,7 +81,9 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             </SheetTrigger>
             <SheetContent side="left" className="flex flex-col">
                 <div className="mb-4">
+                  <Link href="/">
                     <Logo />
+                  </Link>
                 </div>
                 {sidebarContent}
             </SheetContent>

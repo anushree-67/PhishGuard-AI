@@ -1,0 +1,167 @@
+/**
+ * This ruleset enforces a strict user-ownership model for the PhishGuard AI application.
+ *
+ * Core Philosophy:
+ * Every piece of data is owned by a specific user and is inaccessible to any other user. This provides
+ * a strong security baseline, preventing data leakage and unauthorized access between accounts.
+ *
+ * Data Structure:
+ * All user-specific data is hierarchically organized under the `/users/{userId}` collection. This includes
+ * user profiles, scan histories, scan details, and feedback. This structure allows for simple and
+ * powerful path-based security rules.
+ *
+ * Key Security Decisions:
+ * - User Isolation: A user can only ever access data located under their own unique ID path (e.g., `/users/THEIR_OWN_UID/...`).
+ * - No User Enumeration: Listing documents in the top-level `/users` collection is explicitly forbidden to protect user privacy.
+ * - Authorization-First Validation: Data validation is focused on fields critical for authorization (like `userId`) to ensure
+ *   security without restricting frontend development flexibility.
+ *
+ * Denormalization for Authorization:
+ * Following the application's design, this ruleset relies on denormalized `userId` fields within nested documents
+ * (like `scans`, `feedback`, `scanUrls`, and `scanReasons`). This strategy avoids slow and costly `get()` calls, resulting in
+ * more performant and secure rules by allowing authorization checks to be performed directly on the requested document.
+ */
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Helper functions to ensure rules are readable, maintainable, and secure.
+
+    /**
+     * Checks if the user is authenticated.
+     */
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    /**
+     * Checks if the authenticated user's UID matches the document path's userId.
+     * This is the fundamental check for ownership.
+     * @param userId The user ID from the document path.
+     */
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    /**
+     * Verifies that a document being modified or deleted already exists.
+     * This prevents state-changing operations on non-existent documents.
+     */
+    function isExistingDoc() {
+      return resource != null;
+    }
+
+    /**
+     * Validates that the user is creating their own user profile document and
+     * that the document's internal `id` field matches their auth UID for consistency.
+     * @param userId The user ID from the document path.
+     */
+    function isCreatingOwnUserDoc(userId) {
+      return isOwner(userId) && request.resource.data.id == userId;
+    }
+
+    /**
+     * Validates that the user is creating a new child document (like a Scan or Feedback)
+     * and correctly self-assigning ownership via the `userId` field.
+     * @param userId The user ID from the document path.
+     */
+    function isCreatingOwnedChild(userId) {
+      return isOwner(userId) && request.resource.data.userId == userId;
+    }
+
+    /**
+     * For updates, ensures that the critical `userId` ownership field cannot be changed.
+     */
+    function isMaintainingOwnership() {
+      return request.resource.data.userId == resource.data.userId;
+    }
+
+    /**
+     * For updates to documents nested under a scan (like ScanUrl or ScanReason),
+     * ensures the `scanId` field cannot be changed, maintaining relational integrity.
+     */
+    function isMaintainingScanLink() {
+      return request.resource.data.scanId == resource.data.scanId;
+    }
+
+
+    /**
+     * @description Rules for a user's own profile document.
+     * @path /users/{userId}
+     * @allow (create) A new user signing up for the first time.
+     * @deny (get) An authenticated user trying to read another user's profile.
+     * @principle Restricts access to a user's own data tree and enforces self-creation.
+     */
+    match /users/{userId} {
+      allow get: if isOwner(userId);
+      allow list: if false; // Disallow listing all users for privacy.
+      allow create: if isCreatingOwnUserDoc(userId);
+      allow update: if isOwner(userId) && isExistingDoc();
+      allow delete: if isOwner(userId) && isExistingDoc();
+    }
+
+    /**
+     * @description Rules for a user's collection of scan reports.
+     * @path /users/{userId}/scans/{scanId}
+     * @allow (create) An authenticated user creating a new scan report for themselves.
+     * @deny (list) An authenticated user trying to list scans belonging to another user.
+     * @principle Enforces document ownership and validates that new documents are correctly linked to the owner.
+     */
+    match /users/{userId}/scans/{scanId} {
+      allow get: if isOwner(userId);
+      allow list: if isOwner(userId);
+      allow create: if isCreatingOwnedChild(userId);
+      allow update: if isOwner(userId) && isExistingDoc() && isMaintainingOwnership();
+      allow delete: if isOwner(userId) && isExistingDoc();
+
+      /**
+       * @description Rules for URL analysis data, nested under a specific scan.
+       * @path /users/{userId}/scans/{scanId}/scanUrls/{scanUrlId}
+       * @allow (create) An authenticated user adding a URL result to their own scan.
+       * @deny (get) An authenticated user trying to get a URL result from another user's scan.
+       * @principle Inherits ownership from the parent path and validates relational integrity.
+       *           NOTE: This rule assumes a denormalized `userId` field exists on the ScanUrl document
+       *           for efficient authorization, as intended by the application's design reasoning.
+       */
+      match /scanUrls/{scanUrlId} {
+        allow get: if isOwner(userId);
+        allow list: if isOwner(userId);
+        allow create: if isCreatingOwnedChild(userId) && request.resource.data.scanId == scanId;
+        allow update: if isOwner(userId) && isExistingDoc() && isMaintainingOwnership() && isMaintainingScanLink();
+        allow delete: if isOwner(userId) && isExistingDoc();
+      }
+
+      /**
+       * @description Rules for detailed risk reasons, nested under a specific scan.
+       * @path /users/{userId}/scans/{scanId}/scanReasons/{scanReasonId}
+       * @allow (create) An authenticated user adding a risk reason to their own scan.
+       * @deny (get) An authenticated user trying to get a risk reason from another user's scan.
+       * @principle Inherits ownership from the parent path and validates relational integrity.
+       *           NOTE: This rule assumes a denormalized `userId` field exists on the ScanReason document
+       *           for efficient authorization, as intended by the application's design reasoning.
+       */
+      match /scanReasons/{scanReasonId} {
+        allow get: if isOwner(userId);
+        allow list: if isOwner(userId);
+        allow create: if isCreatingOwnedChild(userId) && request.resource.data.scanId == scanId;
+        allow update: if isOwner(userId) && isExistingDoc() && isMaintainingOwnership() && isMaintainingScanLink();
+        allow delete: if isOwner(userId) && isExistingDoc();
+      }
+    }
+
+    /**
+     * @description Rules for a user's collection of feedback submissions.
+     * @path /users/{userId}/feedback/{feedbackId}
+     * @allow (create) An authenticated user submitting feedback for one of their scans.
+     * @deny (delete) An authenticated user trying to delete feedback left by another user.
+     * @principle Enforces document ownership and validates that new feedback is correctly linked to its author.
+     */
+    match /users/{userId}/feedback/{feedbackId} {
+      allow get: if isOwner(userId);
+      allow list: if isOwner(userId);
+      allow create: if isCreatingOwnedChild(userId);
+      allow update: if isOwner(userId) && isExistingDoc() && isMaintainingOwnership();
+      allow delete: if isOwner(userId) && isExistingDoc();
+    }
+  }
+}

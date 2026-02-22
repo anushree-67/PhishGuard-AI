@@ -1,0 +1,335 @@
+{
+  "entities": {
+    "User": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "User",
+      "type": "object",
+      "description": "Represents a user of the PhishGuard AI application.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the User entity."
+        },
+        "email": {
+          "type": "string",
+          "description": "The user's email address, used for login and communication.",
+          "format": "email"
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Timestamp indicating when the user account was created.",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "email",
+        "createdAt"
+      ]
+    },
+    "Scan": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Scan",
+      "type": "object",
+      "description": "Represents a single phishing detection scan performed by a user.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the Scan entity."
+        },
+        "userId": {
+          "type": "string",
+          "description": "Reference to the User who performed this scan. (Relationship: User 1:N Scan)"
+        },
+        "inputType": {
+          "type": "string",
+          "description": "The type of input provided for the scan (e.g., 'Email', 'SMS', 'URL')."
+        },
+        "rawText": {
+          "type": "string",
+          "description": "The original un-sanitized text or URL submitted by the user for analysis."
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Timestamp indicating when the scan was initiated.",
+          "format": "date-time"
+        },
+        "riskLevel": {
+          "type": "string",
+          "description": "The categorized risk level of the scan result (e.g., 'Low', 'Medium', 'High', 'Critical')."
+        },
+        "riskScore": {
+          "type": "number",
+          "description": "A numerical score representing the calculated risk, typically from 0 to 100."
+        },
+        "confidence": {
+          "type": "number",
+          "description": "A percentage indicating the confidence level of the risk assessment."
+        },
+        "attackerGoal": {
+          "type": "string",
+          "description": "Classification of the likely goal of the attacker (e.g., 'credentials', 'money', 'OTP', 'app install')."
+        }
+      },
+      "required": [
+        "id",
+        "userId",
+        "inputType",
+        "rawText",
+        "createdAt",
+        "riskLevel",
+        "riskScore",
+        "confidence",
+        "attackerGoal"
+      ]
+    },
+    "ScanUrl": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "ScanUrl",
+      "type": "object",
+      "description": "Represents a URL extracted and analyzed as part of a phishing scan.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the ScanUrl entity."
+        },
+        "scanId": {
+          "type": "string",
+          "description": "Reference to the parent Scan entity this URL belongs to. (Relationship: Scan 1:N ScanUrl)"
+        },
+        "originalUrl": {
+          "type": "string",
+          "description": "The URL string as it appeared in the raw input text, prior to any processing."
+        },
+        "finalUrl": {
+          "type": "string",
+          "description": "The final resolved URL after following all redirects."
+        },
+        "redirectCount": {
+          "type": "number",
+          "description": "The number of redirects encountered to reach the final URL."
+        },
+        "lookalikeScore": {
+          "type": "number",
+          "description": "A score indicating the similarity of the URL to known legitimate or malicious domains (e.g., homoglyph detection)."
+        },
+        "flags": {
+          "type": "array",
+          "description": "An array of detected suspicious characteristics of the URL (e.g., 'shortener', 'IP URL', 'suspicious params').",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "id",
+        "scanId",
+        "originalUrl",
+        "finalUrl",
+        "redirectCount",
+        "lookalikeScore",
+        "flags"
+      ]
+    },
+    "ScanReason": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "ScanReason",
+      "type": "object",
+      "description": "Provides detailed reasons and explanations for the risk assessment of a scan, including highlight information.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the ScanReason entity."
+        },
+        "scanId": {
+          "type": "string",
+          "description": "Reference to the parent Scan entity this reason is associated with. (Relationship: Scan 1:N ScanReason)"
+        },
+        "code": {
+          "type": "string",
+          "description": "A machine-readable code identifying the specific reason or rule triggered (e.g., 'SUSP_DOMAIN', 'URGENCY_KEYWORD')."
+        },
+        "message": {
+          "type": "string",
+          "description": "A human-readable explanation for why a phrase or element was flagged as suspicious."
+        },
+        "weight": {
+          "type": "number",
+          "description": "A numerical value indicating the severity or impact of this specific reason on the overall risk score."
+        },
+        "highlightStart": {
+          "type": "number",
+          "description": "The starting index (0-based) in the 'rawText' of the associated Scan entity where this reason's relevant text begins for highlighting."
+        },
+        "highlightEnd": {
+          "type": "number",
+          "description": "The ending index (0-based, exclusive) in the 'rawText' of the associated Scan entity where this reason's relevant text ends for highlighting."
+        }
+      },
+      "required": [
+        "id",
+        "scanId",
+        "code",
+        "message",
+        "weight",
+        "highlightStart",
+        "highlightEnd"
+      ]
+    },
+    "Feedback": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Feedback",
+      "type": "object",
+      "description": "Captures user feedback on scan results, allowing them to correct or validate assessments.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the Feedback entity."
+        },
+        "scanId": {
+          "type": "string",
+          "description": "Reference to the Scan entity this feedback relates to. (Relationship: Scan 1:N Feedback)"
+        },
+        "userId": {
+          "type": "string",
+          "description": "Reference to the User who provided this feedback. (Relationship: User 1:N Feedback)"
+        },
+        "label": {
+          "type": "string",
+          "description": "The user's classification of the scan result (e.g., 'False positive', 'True phishing')."
+        },
+        "note": {
+          "type": "string",
+          "description": "Optional additional comments or details provided by the user regarding their feedback."
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Timestamp indicating when the feedback was submitted.",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "scanId",
+        "userId",
+        "label",
+        "createdAt"
+      ]
+    }
+  },
+  "auth": {
+    "providers": [
+      "password",
+      "anonymous"
+    ]
+  },
+  "firestore": {
+    "structure": [
+      {
+        "path": "/users/{userId}",
+        "definition": {
+          "entityName": "User",
+          "schema": {
+            "$ref": "#/backend/entities/User"
+          },
+          "description": "Stores user profile information, directly tied to Firebase Authentication UIDs. Access is restricted to the authenticated user whose UID matches 'userId'.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique identifier of the user, matching their Firebase Authentication UID."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/users/{userId}/scans/{scanId}",
+        "definition": {
+          "entityName": "Scan",
+          "schema": {
+            "$ref": "#/backend/entities/Scan"
+          },
+          "description": "Stores individual phishing detection scan reports for a specific user. Includes 'userId' for direct authorization, matching the path 'userId'.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique identifier of the user who performed the scan, matching their Firebase Authentication UID."
+            },
+            {
+              "name": "scanId",
+              "description": "The unique identifier for a specific scan report."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/users/{userId}/scans/{scanId}/scanUrls/{scanUrlId}",
+        "definition": {
+          "entityName": "ScanUrl",
+          "schema": {
+            "$ref": "#/backend/entities/ScanUrl"
+          },
+          "description": "Stores details of URLs extracted and analyzed as part of a specific scan. Includes denormalized 'userId' from the parent scan for Authorization Independence.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique identifier of the user who owns the parent scan, matching their Firebase Authentication UID."
+            },
+            {
+              "name": "scanId",
+              "description": "The unique identifier of the parent scan report."
+            },
+            {
+              "name": "scanUrlId",
+              "description": "The unique identifier for a specific analyzed URL within a scan."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/users/{userId}/scans/{scanId}/scanReasons/{scanReasonId}",
+        "definition": {
+          "entityName": "ScanReason",
+          "schema": {
+            "$ref": "#/backend/entities/ScanReason"
+          },
+          "description": "Provides detailed reasons and explanations for the risk assessment of a specific scan. Includes denormalized 'userId' from the parent scan for Authorization Independence.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique identifier of the user who owns the parent scan, matching their Firebase Authentication UID."
+            },
+            {
+              "name": "scanId",
+              "description": "The unique identifier of the parent scan report."
+            },
+            {
+              "name": "scanReasonId",
+              "description": "The unique identifier for a specific reason or explanation within a scan."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/users/{userId}/feedback/{feedbackId}",
+        "definition": {
+          "entityName": "Feedback",
+          "schema": {
+            "$ref": "#/backend/entities/Feedback"
+          },
+          "description": "Captures user feedback on scan results. Includes 'userId' and 'scanId' for direct authorization and linking to the relevant scan.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique identifier of the user who provided the feedback, matching their Firebase Authentication UID."
+            },
+            {
+              "name": "feedbackId",
+              "description": "The unique identifier for a specific feedback submission."
+            }
+          ]
+        }
+      }
+    ],
+    "reasoning": "The Firestore data structure for PhishGuard AI is designed following the core principles of Authorization Independence, Structural Segregation, and Access Modeling, prioritizing security and debuggability. All user-specific data is organized hierarchically under a `/users/{userId}` root collection. This establishes clear ownership and enables robust, path-based security rules.\n\n**Authorization Independence (Strategy A):**\nTo eliminate the need for `get()` calls in security rules, crucial for atomic operations and avoiding complex dependencies, the `userId` of the parent `User` is denormalized into all documents within their subcollections (`scans`, `feedback`).\n\nSpecifically:\n*   **User:** The user's own document at `/users/{userId}` is directly accessible via `request.auth.uid == userId`.\n*   **Scan:** Each `Scan` document in `/users/{userId}/scans/{scanId}` explicitly includes a `userId` field, which matches the `{userId}` in the path. This allows rules to check `request.auth.uid == resource.data.userId` directly, or `request.auth.uid == userId` from the path wildcard.\n*   **ScanUrl & ScanReason:** These subcollections (`/users/{userId}/scans/{scanId}/scanUrls/{scanUrlId}` and `/users/{userId}/scans/{scanId}/scanReasons/{scanReasonId}`) are deeply nested. To avoid fetching the parent `Scan` document, each `ScanUrl` and `ScanReason` document will include a denormalized `userId` field (in addition to `scanId`). This ensures that authorization can be determined solely by inspecting the document itself and the request's authentication context (`request.auth.uid == resource.data.userId`), making rules simple and efficient.\n*   **Feedback:** `Feedback` documents in `/users/{userId}/feedback/{feedbackId}` already contain `userId` as per the schema, making them directly authorized via `request.auth.uid == resource.data.userId`.\n\n**QAPs (Rules are not Filters) (Strategy B & C):**\nThe structural segregation (Strategy B) and consistent access modeling (Strategy C) directly support QAPs. By storing all user-owned data under `/users/{userId}/...`, security rules can enforce that `request.auth.uid` must match the `{userId}` wildcard in the path. For example, a `list` operation on `/users/{userId}/scans` will only ever return documents belonging to `request.auth.uid` because the security rules will prevent access to any other user's path. This ensures that unauthorized data is never accidentally returned or leaked, as the rules act as a gatekeeper on the path itself, not as filters on data after retrieval. All documents within a collection (e.g., `scans` for a particular user) share the same security posture (owned by that user), simplifying rule logic and making `list` queries secure and efficient."
+  }
+}

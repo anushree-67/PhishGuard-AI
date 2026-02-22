@@ -10,13 +10,15 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { analyzeContent } from '@/actions/scan';
 import { useState } from 'react';
 import { ScanResult } from '@/lib/types';
-import { AlertTriangle, BarChart, CheckCircle, FileQuestion, Flag, Bot, Loader2, Mail, MessageSquare, Link as LinkIcon, ShieldAlert, ShieldCheck, ShieldQuestion } from 'lucide-react';
+import { AlertTriangle, Copy, FileQuestion, Flag, Bot, Loader2, Mail, MessageSquare, Link as LinkIcon, ShieldAlert, ShieldCheck, ShieldQuestion } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { Separator } from '@/components/ui/separator';
 import { useUser } from '@/firebase';
+import { useToast } from '@/hooks/use-toast';
+import { CheckCircle } from 'lucide-react';
 
 const formSchema = z.object({
   inputType: z.enum(['email', 'sms', 'url']),
@@ -199,6 +201,43 @@ export default function ScanPage() {
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<ScanResult | null>(null);
   const { user } = useUser();
+  const { toast } = useToast();
+
+  const sanitizeUrl = (url: string): string => {
+    try {
+      const urlObj = new URL(url);
+      const paramsToDelete: string[] = [];
+      urlObj.searchParams.forEach((_, key) => {
+        if (key.startsWith('utm_') || key === 'fbclid' || key === 'gclid') {
+          paramsToDelete.push(key);
+        }
+      });
+      paramsToDelete.forEach((key) => urlObj.searchParams.delete(key));
+      return urlObj.toString();
+    } catch (e) {
+      // If it's not a valid URL, return the original string
+      return url;
+    }
+  };
+
+  const handleCopy = (text: string) => {
+    navigator.clipboard.writeText(text).then(
+      () => {
+        toast({
+          title: 'Copied to clipboard!',
+          description: 'The sanitized URL has been copied.',
+        });
+      },
+      (err) => {
+        console.error('Failed to copy: ', err);
+        toast({
+          variant: 'destructive',
+          title: 'Copy Failed',
+          description: 'Could not copy the URL to your clipboard.',
+        });
+      }
+    );
+  };
 
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
@@ -363,16 +402,40 @@ export default function ScanPage() {
                             <div className="space-y-4">
                             {result.extractedUrls.map((url, i) => (
                                 <Card key={i} className="bg-secondary/50 overflow-hidden">
-                                <CardContent className="p-4 text-sm">
-                                    <p className="font-mono break-all text-primary">{url.originalUrl}</p>
-                                    <p className="text-xs text-muted-foreground break-all">Final URL: {url.finalUrl}</p>
-                                    <div className="flex flex-wrap gap-2 mt-3">
+                                <CardContent className="p-4 text-sm space-y-4">
+                                    <div>
+                                        <h4 className="text-xs font-semibold uppercase text-muted-foreground tracking-wider mb-1">Original URL</h4>
+                                        <p className="font-mono break-all text-muted-foreground text-xs">{url.originalUrl}</p>
+                                    </div>
+                                    
+                                    <div>
+                                        <h4 className="text-xs font-semibold uppercase text-muted-foreground tracking-wider mb-1">Sanitized Final URL</h4>
+                                        <div className="flex items-center justify-between gap-2 p-2 rounded-md bg-background border">
+                                            <p className="text-sm font-mono break-all flex-1">{sanitizeUrl(url.finalUrl)}</p>
+                                            <TooltipProvider>
+                                                <Tooltip>
+                                                    <TooltipTrigger asChild>
+                                                        <Button variant="ghost" size="icon" className="h-7 w-7 flex-shrink-0" onClick={() => handleCopy(sanitizeUrl(url.finalUrl))}>
+                                                            <Copy className="h-4 w-4" />
+                                                            <span className="sr-only">Copy sanitized URL</span>
+                                                        </Button>
+                                                    </TooltipTrigger>
+                                                    <TooltipContent>
+                                                        <p>Copy sanitized URL</p>
+                                                    </TooltipContent>
+                                                </Tooltip>
+                                            </TooltipProvider>
+                                        </div>
+                                    </div>
+
+                                    <div className="flex flex-wrap gap-2">
                                         <Badge variant="outline">Redirects: {url.redirectCount}</Badge>
                                         <Badge variant="outline">Lookalike Score: {url.lookalikeScore}</Badge>
                                         {url.flags.map(flag => (
                                             <Badge key={flag} variant="destructive" className="gap-1"><Flag className="h-3 w-3" />{flag}</Badge>
                                         ))}
                                     </div>
+                                    
                                     <UrlRedirectChain redirectChain={url.redirectChain} />
                                 </CardContent>
                                 </Card>

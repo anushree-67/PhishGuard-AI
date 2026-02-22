@@ -5,42 +5,58 @@ import { firestore } from "@/firebase/server";
 import { collection, addDoc, serverTimestamp } from "firebase/firestore";
 import { ScanResult } from "@/lib/types";
 
-interface AnalyzeContentInput extends PhishingRiskReportGenerationInput {
+interface AnalyzeContentInput {
+  inputType: 'email' | 'sms' | 'url';
+  text: string;
   userId: string;
 }
 
-export async function analyzeContent(input: AnalyzeContentInput): Promise<{result?: ScanResult, error?: string}> {
-  const { userId, ...phishingInput } = input;
+export async function analyzeContent(input: AnalyzeContentInput): Promise<{results?: ScanResult[], error?: string}> {
+  const { userId, inputType, text } = input;
   
   if (!userId) {
     return { error: 'You must be logged in to perform a scan.' };
   }
 
-  try {
-    const report = await generatePhishingRiskReport(phishingInput);
+  const itemsToScan = text.split('\n').map(t => t.trim()).filter(t => t.length > 0);
 
-    // Save to Firestore
-    const scanDocRef = await addDoc(collection(firestore, "users", userId, "scans"), {
-      userId: userId,
-      inputType: input.inputType,
-      rawText: input.text,
-      createdAt: serverTimestamp(),
-      ...report,
+  if (itemsToScan.length === 0) {
+    return { error: 'No content provided to scan. Please enter at least one item per line.' };
+  }
+
+  try {
+    const analysisPromises = itemsToScan.map(async (itemText) => {
+      const phishingInput: PhishingRiskReportGenerationInput = {
+        inputType,
+        text: itemText,
+      };
+      const report = await generatePhishingRiskReport(phishingInput);
+
+      // Save to Firestore
+      const scanDocRef = await addDoc(collection(firestore, "users", userId, "scans"), {
+        userId: userId,
+        inputType: inputType,
+        rawText: itemText,
+        createdAt: serverTimestamp(),
+        ...report,
+      });
+      
+      const result: ScanResult = {
+        ...report,
+        id: scanDocRef.id,
+        userId: userId,
+        createdAt: new Date().toISOString(),
+        rawText: itemText,
+        inputType: inputType,
+      };
+      return result;
     });
     
-    const result: ScanResult = {
-      ...report,
-      id: scanDocRef.id,
-      userId: userId,
-      createdAt: new Date().toISOString(),
-      rawText: input.text,
-      inputType: input.inputType,
-    };
-    
-    return { result };
+    const results = await Promise.all(analysisPromises);
+    return { results };
 
   } catch (error) {
-    console.error("Error during scan:", error);
+    console.error("Error during batch scan:", error);
     if (error instanceof Error) {
         return { error: error.message };
     }

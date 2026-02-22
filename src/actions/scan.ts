@@ -1,8 +1,6 @@
 'use server';
 
-import { generatePhishingRiskReport, PhishingRiskReportGenerationInput } from "@/ai/flows/phishing-risk-report-generation";
-import { firestore } from "@/firebase/server";
-import { collection, addDoc, serverTimestamp } from "firebase/firestore";
+import { generatePhishingRiskReport, PhishingRiskReportGenerationInput, PhishingRiskReportGenerationOutput } from "@/ai/flows/phishing-risk-report-generation";
 import { ScanResult } from "@/lib/types";
 
 interface AnalyzeContentInput {
@@ -11,7 +9,12 @@ interface AnalyzeContentInput {
   userId: string;
 }
 
-export async function analyzeContent(input: AnalyzeContentInput): Promise<{results?: ScanResult[], error?: string}> {
+export type AnalysisReport = PhishingRiskReportGenerationOutput & {
+    rawText: string;
+    inputType: 'email' | 'sms' | 'url';
+};
+
+export async function analyzeContent(input: AnalyzeContentInput): Promise<{results?: AnalysisReport[], error?: string}> {
   const { userId, inputType, text } = input;
   
   if (!userId) {
@@ -19,12 +22,16 @@ export async function analyzeContent(input: AnalyzeContentInput): Promise<{resul
   }
 
   const itemsToScan = text.split('\n').map(t => t.trim()).filter(t => t.length > 0);
+  
+  if (itemsToScan.length > 5) {
+      return { error: 'You can scan a maximum of 5 items at a time in a batch.' };
+  }
 
   if (itemsToScan.length === 0) {
     return { error: 'No content provided to scan. Please enter at least one item per line.' };
   }
 
-  const results: ScanResult[] = [];
+  const results: AnalysisReport[] = [];
   try {
     for (const itemText of itemsToScan) {
       const phishingInput: PhishingRiskReportGenerationInput = {
@@ -33,20 +40,8 @@ export async function analyzeContent(input: AnalyzeContentInput): Promise<{resul
       };
       const report = await generatePhishingRiskReport(phishingInput);
 
-      // Save to Firestore
-      const scanDocRef = await addDoc(collection(firestore, "users", userId, "scans"), {
-        userId: userId,
-        inputType: inputType,
-        rawText: itemText,
-        createdAt: serverTimestamp(),
+      const result: AnalysisReport = {
         ...report,
-      });
-      
-      const result: ScanResult = {
-        ...report,
-        id: scanDocRef.id,
-        userId: userId,
-        createdAt: new Date().toISOString(),
         rawText: itemText,
         inputType: inputType,
       };

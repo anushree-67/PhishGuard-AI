@@ -7,15 +7,16 @@ import { Button } from '@/components/ui/button';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { analyzeContent } from '@/actions/scan';
+import { analyzeContent, AnalysisReport } from '@/actions/scan';
 import { useState, useMemo } from 'react';
 import { ScanResult } from '@/lib/types';
 import { AlertTriangle, Bot, Loader2, Mail, MessageSquare, Link as LinkIcon, ArrowUpDown, ArrowUp, ArrowDown } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { useUser } from '@/firebase';
+import { useUser, useFirestore } from '@/firebase';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import Link from 'next/link';
 import { Badge } from '@/components/ui/badge';
+import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
 
 const formSchema = z.object({
   inputType: z.enum(['email', 'sms', 'url']),
@@ -168,6 +169,7 @@ export default function ScanPage() {
   const [error, setError] = useState<string | null>(null);
   const [results, setResults] = useState<ScanResult[] | null>(null);
   const { user } = useUser();
+  const db = useFirestore();
 
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
@@ -182,20 +184,46 @@ export default function ScanPage() {
     setError(null);
     setResults(null);
 
-    if (!user) {
+    if (!user || !db) {
       setError('You must be logged in to perform a scan.');
       setIsLoading(false);
       return;
     }
 
-    const { results, error } = await analyzeContent({ ...values, userId: user.uid });
+    const { results: reports, error: actionError } = await analyzeContent({ ...values, userId: user.uid });
 
-    if (error) {
-      setError(error);
+    if (actionError) {
+      setError(actionError);
+      setIsLoading(false);
+      return;
     }
-    if (results) {
-      setResults(results);
+    
+    if (reports) {
+        try {
+            const savedScanResults: ScanResult[] = [];
+            for (const report of reports) {
+                const dataToSave = {
+                    ...report,
+                    userId: user.uid,
+                    createdAt: serverTimestamp(),
+                };
+
+                const docRef = await addDoc(collection(db, "users", user.uid, "scans"), dataToSave);
+                
+                savedScanResults.push({
+                    ...report,
+                    id: docRef.id,
+                    userId: user.uid,
+                    createdAt: new Date().toISOString(),
+                });
+            }
+            setResults(savedScanResults);
+        } catch (e: any) {
+            console.error("Error saving scan results:", e);
+            setError(e.message || 'Failed to save scan results to your history.');
+        }
     }
+
     setIsLoading(false);
   }
 

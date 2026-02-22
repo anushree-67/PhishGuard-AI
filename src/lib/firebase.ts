@@ -8,13 +8,12 @@ import { getFirestore } from "firebase/firestore";
 // Your web app's Firebase configuration
 // For Firebase JS SDK v7.20.0 and later, measurementId is optional
 const firebaseConfig = {
-  apiKey: "AIzaSyB-...", // Replace with your apiKey
-  authDomain: "your-project-id.firebaseapp.com", // Replace with your authDomain
-  projectId: "your-project-id", // Replace with your projectId
-  storageBucket: "your-project-id.appspot.com", // Replace with your storageBucket
-  messagingSenderId: "your-sender-id", // Replace with your messagingSenderId
-  appId: "1:your-sender-id:web:your-app-id", // Replace with your appId
-  measurementId: "G-XXXXXXXXXX" // Replace with your measurementId
+  "projectId": "studio-6690566299-8b1fc",
+  "appId": "1:767308925182:web:325f3215f16499a188fdaf",
+  "apiKey": "AIzaSyDMpWpsqI-_hlrJmSzuGWQfFDZ_uVvCZjs",
+  "authDomain": "studio-6690566299-8b1fc.firebaseapp.com",
+  "measurementId": "",
+  "messagingSenderId": "767308925182"
 };
 
 // Initialize Firebase

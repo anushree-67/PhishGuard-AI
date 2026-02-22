@@ -1,3 +1,10 @@
 {
-  "placeholderImages": []
+  "placeholderImages": [
+    {
+      "id": "hero",
+      "description": "A futuristic shield protecting data",
+      "imageUrl": "https://images.unsplash.com/photo-1760726347915-c48b3b51b2a0?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHwzfHxzZWN1cml0eSUyMHNoaWVsZHxlbnwwfHx8fDE3NzE2NzY2MjV8MA&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "security shield"
+    }
+  ]
 }

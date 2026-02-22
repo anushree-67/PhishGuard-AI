@@ -1,1 +1,5 @@
-// Flows will be imported for their side effects in this file.
+import { config } from 'dotenv';
+config();
+
+import '@/ai/flows/attacker-goal-classification.ts';
+import '@/ai/flows/phishing-risk-report-generation.ts';

@@ -23,8 +23,8 @@ export async function analyzeContent(input: AnalyzeContentInput): Promise<{resul
 
   const itemsToScan = text.split('\n').map(t => t.trim()).filter(t => t.length > 0);
   
-  if (itemsToScan.length > 10) {
-      return { error: 'You can scan a maximum of 10 items at a time in a batch.' };
+  if (itemsToScan.length > 100) {
+      return { error: 'You can scan a maximum of 100 items at a time in a batch.' };
   }
 
   if (itemsToScan.length === 0) {

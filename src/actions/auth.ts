@@ -1,6 +1,6 @@
 'use server';
 
-import { auth, db } from '@/lib/firebase';
+import { auth, firestore } from '@/firebase/server';
 import { createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut } from 'firebase/auth';
 import { doc, setDoc, serverTimestamp } from 'firebase/firestore';
 import { redirect } from 'next/navigation';
@@ -17,7 +17,8 @@ export async function signUpAction(prevState: any, formData: FormData) {
     const userCredential = await createUserWithEmailAndPassword(auth, email, password);
     const user = userCredential.user;
 
-    await setDoc(doc(db, "users", user.uid), {
+    await setDoc(doc(firestore, "users", user.uid), {
+      id: user.uid,
       email: user.email,
       createdAt: serverTimestamp(),
     });

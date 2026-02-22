@@ -1,8 +1,8 @@
 'use server';
 
 import { generatePhishingRiskReport } from "@/ai/flows/phishing-risk-report-generation";
-import { auth, db } from "@/lib/firebase";
-import { PhishingRiskReportGenerationInput, PhishingRiskReportGenerationOutput } from "@/ai/flows/phishing-risk-report-generation";
+import { auth, firestore } from "@/firebase/server";
+import { PhishingRiskReportGenerationInput } from "@/ai/flows/phishing-risk-report-generation";
 import { collection, addDoc, serverTimestamp } from "firebase/firestore";
 import { ScanResult } from "@/lib/types";
 
@@ -17,7 +17,7 @@ export async function analyzeContent(input: PhishingRiskReportGenerationInput): 
     const report = await generatePhishingRiskReport(input);
 
     // Save to Firestore
-    const scanDocRef = await addDoc(collection(db, "scans"), {
+    const scanDocRef = await addDoc(collection(firestore, "users", user.uid, "scans"), {
       userId: user.uid,
       inputType: input.inputType,
       rawText: input.text,

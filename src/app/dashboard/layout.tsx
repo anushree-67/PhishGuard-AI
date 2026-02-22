@@ -1,6 +1,6 @@
 'use client';
 
-import { useAuth } from '@/lib/auth-provider';
+import { useUser } from '@/firebase';
 import { useRouter } from 'next/navigation';
 import React, { useEffect } from 'react';
 import { BarChart, History, Home, Loader2, Menu, MessageCircle, ScanText, Shield } from 'lucide-react';
@@ -20,7 +20,7 @@ const navItems = [
 ];
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
-  const { user, loading } = useAuth();
+  const { user, isUserLoading: loading } = useUser();
   const router = useRouter();
   const pathname = usePathname();
 

@@ -11,12 +11,12 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { useAuth } from '@/lib/auth-provider';
+import { useUser } from '@/firebase';
 import { logoutAction } from '@/actions/auth';
 import { LogOut, User as UserIcon } from 'lucide-react';
 
 export function UserNav() {
-  const { user } = useAuth();
+  const { user } = useUser();
 
   const getInitials = (email: string) => {
     return email ? email.charAt(0).toUpperCase() : '?';

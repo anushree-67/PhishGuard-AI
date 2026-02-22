@@ -16,6 +16,7 @@ import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { Separator } from '@/components/ui/separator';
+import { useUser } from '@/firebase';
 
 const formSchema = z.object({
   inputType: z.enum(['email', 'sms', 'url']),
@@ -97,6 +98,7 @@ export default function ScanPage() {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<ScanResult | null>(null);
+  const { user } = useUser();
 
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
@@ -111,7 +113,13 @@ export default function ScanPage() {
     setError(null);
     setResult(null);
 
-    const { result, error } = await analyzeContent(values);
+    if (!user) {
+      setError('You must be logged in to perform a scan.');
+      setIsLoading(false);
+      return;
+    }
+
+    const { result, error } = await analyzeContent({ ...values, userId: user.uid });
 
     if (error) {
       setError(error);

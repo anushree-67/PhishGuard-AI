@@ -1,24 +1,27 @@
 'use server';
 
-import { generatePhishingRiskReport } from "@/ai/flows/phishing-risk-report-generation";
-import { auth, firestore } from "@/firebase/server";
-import { PhishingRiskReportGenerationInput } from "@/ai/flows/phishing-risk-report-generation";
+import { generatePhishingRiskReport, PhishingRiskReportGenerationInput } from "@/ai/flows/phishing-risk-report-generation";
+import { firestore } from "@/firebase/server";
 import { collection, addDoc, serverTimestamp } from "firebase/firestore";
 import { ScanResult } from "@/lib/types";
 
-export async function analyzeContent(input: PhishingRiskReportGenerationInput): Promise<{result?: ScanResult, error?: string}> {
-  const user = auth.currentUser;
+interface AnalyzeContentInput extends PhishingRiskReportGenerationInput {
+  userId: string;
+}
+
+export async function analyzeContent(input: AnalyzeContentInput): Promise<{result?: ScanResult, error?: string}> {
+  const { userId, ...phishingInput } = input;
   
-  if (!user) {
+  if (!userId) {
     return { error: 'You must be logged in to perform a scan.' };
   }
 
   try {
-    const report = await generatePhishingRiskReport(input);
+    const report = await generatePhishingRiskReport(phishingInput);
 
     // Save to Firestore
-    const scanDocRef = await addDoc(collection(firestore, "users", user.uid, "scans"), {
-      userId: user.uid,
+    const scanDocRef = await addDoc(collection(firestore, "users", userId, "scans"), {
+      userId: userId,
       inputType: input.inputType,
       rawText: input.text,
       createdAt: serverTimestamp(),
@@ -28,7 +31,7 @@ export async function analyzeContent(input: PhishingRiskReportGenerationInput): 
     const result: ScanResult = {
       ...report,
       id: scanDocRef.id,
-      userId: user.uid,
+      userId: userId,
       createdAt: new Date().toISOString(),
       rawText: input.text,
       inputType: input.inputType,

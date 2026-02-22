@@ -33,6 +33,8 @@ const PhishingRiskReportGenerationInputSchema = z.object({
 });
 export type PhishingRiskReportGenerationInput = z.infer<typeof PhishingRiskReportGenerationInputSchema>;
 
+const HighlightCategorySchema = z.enum(['Urgency', 'Threat', 'Credential Request', 'Payment Request', 'Other']);
+
 /**
  * Output schema for the phishing risk report generation flow.
  */
@@ -45,6 +47,7 @@ const PhishingRiskReportGenerationOutputSchema = z.object({
     z.object({
       text: z.string().describe('The suspicious snippet of text.'),
       reason: z.string().describe('The reason why this text snippet is considered suspicious.'),
+      category: HighlightCategorySchema.describe('The category of the suspicious highlight (e.g., Urgency, Threat, Credential Request, Payment Request, Other).'),
       startIndex: z.number().describe('The starting index of the suspicious text in the original input.'),
       endIndex: z.number().describe('The ending index of the suspicious text in the original input.'),
     })
@@ -153,7 +156,7 @@ Instructions:
 1.  **Extract URLs**: Identify all URLs present in the content. For each URL, call the 'analyzeUrl' tool to get a detailed analysis. Include all analyzed URLs in the 'extractedUrls' array of the output.
 2.  **Risk Assessment**: Based on all findings (textual and URL analysis), determine the 'riskLevel' (Low, Medium, High, Critical), 'riskScore' (0-100), and your 'confidence' in this assessment (0-100%).
 3.  **Explanation**: Provide a clear, concise, and detailed 'explanation' for your assessment, pointing out specific reasons why the content is suspicious or safe.
-4.  **Highlight Suspicious Elements**: Identify specific phrases or elements in the original 'text' that contribute to the risk. For each, provide the exact 'text' snippet, a 'reason' why it's suspicious, and its 'startIndex' and 'endIndex' within the original 'text'.
+4.  **Highlight Suspicious Elements**: Identify specific phrases or elements in the original 'text' that contribute to the risk. For each, provide the exact 'text' snippet, a 'reason' why it's suspicious, its 'startIndex' and 'endIndex' within the original 'text', and classify it into a 'category'. The possible categories are: 'Urgency', 'Threat', 'Credential Request', 'Payment Request', 'Other'.
 5.  **Attacker Goal**: Classify the most likely 'attackerGoal' (e.g., 'credentials', 'money', 'otp', 'app_install', 'unknown').
 
 Your response MUST be a JSON object conforming strictly to the PhishingRiskReportGenerationOutputSchema. Do not include any other text or formatting outside of the JSON.`,

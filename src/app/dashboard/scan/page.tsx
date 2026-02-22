@@ -23,6 +23,34 @@ const formSchema = z.object({
   text: z.string().min(10, 'Input must be at least 10 characters.'),
 });
 
+const highlightCategories = {
+  'Urgency': {
+    color: 'bg-yellow-200 dark:bg-yellow-800/70',
+    borderColor: 'border-yellow-400',
+    label: 'Urgency',
+  },
+  'Threat': {
+    color: 'bg-red-200 dark:bg-red-800/70',
+    borderColor: 'border-red-400',
+    label: 'Threat',
+  },
+  'Credential Request': {
+    color: 'bg-orange-200 dark:bg-orange-800/70',
+    borderColor: 'border-orange-400',
+    label: 'Credential Request',
+  },
+  'Payment Request': {
+    color: 'bg-blue-200 dark:bg-blue-800/70',
+    borderColor: 'border-blue-400',
+    label: 'Payment Request',
+  },
+  'Other': {
+    color: 'bg-gray-200 dark:bg-gray-700/70',
+    borderColor: 'border-gray-400',
+    label: 'Other',
+  },
+} as const;
+
 const RiskBadge = ({ level }: { level: ScanResult['riskLevel'] }) => {
     const variants = {
         'Low': {
@@ -70,11 +98,14 @@ const HighlightedText = ({ text, highlights }: { text: string; highlights: ScanR
     if (highlight.startIndex > lastIndex) {
       parts.push(<span key={`text-${i}`}>{text.substring(lastIndex, highlight.startIndex)}</span>);
     }
+    
+    const categoryStyle = highlightCategories[highlight.category as keyof typeof highlightCategories] ?? highlightCategories['Other'];
+
     parts.push(
       <TooltipProvider key={`highlight-${i}`} delayDuration={100}>
         <Tooltip>
           <TooltipTrigger asChild>
-            <span className="bg-yellow-200 dark:bg-yellow-800/70 p-0.5 rounded-sm cursor-pointer">
+            <span className={`${categoryStyle.color} p-0.5 rounded-sm cursor-pointer`}>
               {text.substring(highlight.startIndex, highlight.endIndex)}
             </span>
           </TooltipTrigger>
@@ -92,6 +123,23 @@ const HighlightedText = ({ text, highlights }: { text: string; highlights: ScanR
   }
 
   return <div className="whitespace-pre-wrap leading-relaxed">{parts}</div>;
+};
+
+const HighlightLegend = () => {
+    const categoriesToShow = Object.values(highlightCategories).filter(cat => cat.label !== 'Other');
+    return (
+      <div>
+        <h3 className="font-semibold mb-2">Highlight Legend</h3>
+        <div className="flex flex-wrap gap-x-4 gap-y-2">
+          {categoriesToShow.map((category) => (
+            <div key={category.label} className="flex items-center gap-2">
+              <span className={`h-3 w-3 rounded-full ${category.color} border ${category.borderColor}`}></span>
+              <span className="text-xs text-muted-foreground">{category.label}</span>
+            </div>
+          ))}
+        </div>
+      </div>
+    );
 };
 
 export default function ScanPage() {
@@ -242,6 +290,10 @@ export default function ScanPage() {
                     <p className="text-sm">{result.explanation}</p>
                   </div>
                   
+                  <Separator />
+
+                  <HighlightLegend />
+
                   <Separator />
 
                   <div>

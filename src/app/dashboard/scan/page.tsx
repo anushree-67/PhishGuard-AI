@@ -142,6 +142,58 @@ const HighlightLegend = () => {
     );
 };
 
+const UrlRedirectChain = ({ redirectChain }: { redirectChain: string[] }) => {
+  if (!redirectChain || redirectChain.length <= 1) {
+    return null;
+  }
+  
+  const getDomain = (url: string) => {
+    try {
+      return new URL(url).hostname;
+    } catch {
+      return url;
+    }
+  };
+
+  return (
+    <div className="mt-4 pt-4 border-t">
+      <h4 className="text-xs font-semibold uppercase text-muted-foreground tracking-wider mb-3">Redirect Path</h4>
+      <div className="flow-root">
+        <ul className="-mb-8">
+          {redirectChain.map((url, index) => {
+            const isLast = index === redirectChain.length - 1;
+            return (
+              <li key={index}>
+                <div className="relative pb-8">
+                  {!isLast && (
+                    <span className="absolute left-2.5 top-4 -ml-px h-full w-0.5 bg-border" aria-hidden="true" />
+                  )}
+                  <div className="relative flex items-start space-x-3">
+                    <div>
+                      <span className={`h-5 w-5 rounded-full bg-background border-2 flex items-center justify-center ${isLast ? 'border-primary' : 'border-muted-foreground'}`}>
+                        {isLast ? (
+                           <CheckCircle className="h-4 w-4 text-primary" />
+                        ) : (
+                          <div className="h-1.5 w-1.5 rounded-full bg-muted-foreground" />
+                        )}
+                      </span>
+                    </div>
+                    <div className="min-w-0 flex-1 -mt-1">
+                      <p className="text-sm font-semibold">{getDomain(url)}</p>
+                      <p className="text-xs text-muted-foreground break-all">{url}</p>
+                    </div>
+                  </div>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+    </div>
+  );
+};
+
+
 export default function ScanPage() {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -310,7 +362,7 @@ export default function ScanPage() {
                             <h3 className="font-semibold mb-2">Extracted URLs ({result.extractedUrls.length})</h3>
                             <div className="space-y-4">
                             {result.extractedUrls.map((url, i) => (
-                                <Card key={i} className="bg-secondary/50">
+                                <Card key={i} className="bg-secondary/50 overflow-hidden">
                                 <CardContent className="p-4 text-sm">
                                     <p className="font-mono break-all text-primary">{url.originalUrl}</p>
                                     <p className="text-xs text-muted-foreground break-all">Final URL: {url.finalUrl}</p>
@@ -321,6 +373,7 @@ export default function ScanPage() {
                                             <Badge key={flag} variant="destructive" className="gap-1"><Flag className="h-3 w-3" />{flag}</Badge>
                                         ))}
                                     </div>
+                                    <UrlRedirectChain redirectChain={url.redirectChain} />
                                 </CardContent>
                                 </Card>
                             ))}

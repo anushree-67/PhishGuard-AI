@@ -11,7 +11,7 @@
  */
 
 import { ai } from '@/ai/genkit';
-import { z } from 'genkit';
+import { z } from 'zod';
 
 /**
  * Schema for a single analyzed URL.
@@ -20,6 +20,7 @@ const ScanUrlSchema = z.object({
   originalUrl: z.string().describe('The original URL extracted from the input.'),
   finalUrl: z.string().describe('The final URL after following redirects.'),
   redirectCount: z.number().describe('The number of redirects encountered.'),
+  redirectChain: z.array(z.string()).describe('An array of URLs representing the path of redirects from the original to the final URL.'),
   lookalikeScore: z.number().min(0).max(100).describe('A score (0-100) indicating how similar the URL is to a legitimate domain.'),
   flags: z.array(z.string()).describe('A list of suspicious flags found in the URL (e.g., "shortener", "ip_url", "suspicious_params").'),
 });
@@ -72,46 +73,45 @@ const analyzeUrlTool = ai.defineTool(
   },
   async (input) => {
     // --- Placeholder Implementation ---
-    // In a real application, this would involve:
-    // 1. Making HTTP requests to follow redirects safely (with timeouts and referrer policies).
-    // 2. Parsing the final URL to extract domain, path, and query parameters.
-    // 3. Implementing logic to detect URL shorteners (e.g., bit.ly, tinyurl.com).
-    // 4. Computing a lookalike score using character similarity algorithms (e.g., Levenshtein distance, homoglyph detection).
-    // 5. Checking for suspicious query parameters (e.g., 'login', 'verify', 'reset', 'token', 'otp').
-    // 6. Checking for IP addresses in the domain part of the URL.
-    // For this example, we'll return mock data based on simple heuristics.
-
     const originalUrl = input.url;
     let finalUrl = originalUrl;
     let redirectCount = 0;
+    const redirectChain: string[] = [originalUrl];
     const flags: string[] = [];
     let lookalikeScore = Math.floor(Math.random() * 50); // Default to a lower score
 
     // Simulate URL shortener detection
     if (/(bit\.ly|tinyurl\.com|ow\.ly|goo\.gl)/.test(originalUrl)) {
       flags.push('shortener');
-      // Simulate expansion, for demo purposes, just change the final URL slightly
-      finalUrl = originalUrl.replace(/(bit\.ly|tinyurl\.com|ow\.ly|goo\.gl).*?(\/?.*)/, 'https://example.com/expanded-url$2');
-      redirectCount = 1;
+      // Simulate expansion with a redirect chain
+      const intermediateUrl = `https://tracker.example.net/redirect?from=${encodeURIComponent(originalUrl.split('/')[2] || '')}`;
+      finalUrl = `https://malicious-login-page.com/auth/session-expired`;
+      redirectChain.push(intermediateUrl, finalUrl);
+      redirectCount = 2;
+    } else if (originalUrl.includes('promo.example-rewards.com')) {
+        finalUrl = 'https://phishing-site.net/login/bank-of-america';
+        redirectChain.push(finalUrl);
+        redirectCount = 1;
+        lookalikeScore += 40;
     }
 
     // Simulate suspicious parameter detection
-    if (/(login|verify|reset|token|otp|password)=/i.test(originalUrl)) {
+    if (/(login|verify|reset|token|otp|password)=/i.test(finalUrl)) {
       flags.push('suspicious_params');
       lookalikeScore += 20; // Increase risk for suspicious params
     }
 
     // Simulate IP address in URL detection
-    if (/\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}/.test(originalUrl.split('/')[2] || '')) {
+    if (/\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}/.test(finalUrl.split('/')[2] || '')) {
       flags.push('ip_url');
       lookalikeScore += 30; // Significantly increase risk for IP URLs
     }
 
     // Basic lookalike score simulation (e.g., if contains known phishing terms or is very short)
-    if (/(paypal|appleid|amazon|microsoft|google|bank)/i.test(originalUrl) && !originalUrl.includes('officialdomain')) {
+    if (/(paypal|appleid|amazon|microsoft|google|bank)/i.test(finalUrl) && !finalUrl.includes('officialdomain')) {
       lookalikeScore += 25;
     }
-    if (originalUrl.length < 20 && !flags.includes('shortener')) { // Very short non-shortened URLs can be suspicious
+    if (finalUrl.length < 20 && !flags.includes('shortener')) { // Very short non-shortened URLs can be suspicious
       lookalikeScore += 10;
     }
 
@@ -121,6 +121,7 @@ const analyzeUrlTool = ai.defineTool(
       originalUrl,
       finalUrl,
       redirectCount,
+      redirectChain,
       lookalikeScore,
       flags,
     };

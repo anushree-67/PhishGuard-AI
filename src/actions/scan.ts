@@ -24,8 +24,9 @@ export async function analyzeContent(input: AnalyzeContentInput): Promise<{resul
     return { error: 'No content provided to scan. Please enter at least one item per line.' };
   }
 
+  const results: ScanResult[] = [];
   try {
-    const analysisPromises = itemsToScan.map(async (itemText) => {
+    for (const itemText of itemsToScan) {
       const phishingInput: PhishingRiskReportGenerationInput = {
         inputType,
         text: itemText,
@@ -49,15 +50,17 @@ export async function analyzeContent(input: AnalyzeContentInput): Promise<{resul
         rawText: itemText,
         inputType: inputType,
       };
-      return result;
-    });
+      results.push(result);
+    }
     
-    const results = await Promise.all(analysisPromises);
     return { results };
 
   } catch (error) {
     console.error("Error during batch scan:", error);
     if (error instanceof Error) {
+        if (error.message.includes('RESOURCE_EXHAUSTED')) {
+            return { error: 'You have exceeded the API quota. Please try again later or check your billing plan.' };
+        }
         return { error: error.message };
     }
     return { error: 'An unknown error occurred during the analysis.' };

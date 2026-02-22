@@ -5,7 +5,7 @@ import { createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut } f
 import { doc, setDoc, serverTimestamp } from 'firebase/firestore';
 import { redirect } from 'next/navigation';
 
-export async function signUpAction(prevState: any, formData: FormData) {
+export async function signUpAction(prevState: any, formData: FormData): Promise<{message: string, success?: boolean}> {
   const email = formData.get('email') as string;
   const password = formData.get('password') as string;
 
@@ -24,14 +24,20 @@ export async function signUpAction(prevState: any, formData: FormData) {
     });
 
   } catch (error: any) {
-    return { message: error.message };
+    if (error.code === 'auth/email-already-in-use') {
+        return { message: 'This email is already in use.' };
+    }
+     if (error.code === 'auth/weak-password') {
+        return { message: 'Password is too weak. It must be at least 6 characters long.' };
+    }
+    return { message: 'An unknown error occurred during sign up.' };
   }
   
-  redirect('/dashboard');
+  return { success: true, message: 'Account created successfully!' };
 }
 
 
-export async function loginAction(prevState: any, formData: FormData) {
+export async function loginAction(prevState: any, formData: FormData): Promise<{message: string, success?: boolean}> {
   const email = formData.get('email') as string;
   const password = formData.get('password') as string;
 
@@ -41,11 +47,15 @@ export async function loginAction(prevState: any, formData: FormData) {
 
   try {
     await signInWithEmailAndPassword(auth, email, password);
-  } catch (error: any) {
-    return { message: error.message };
+  } catch (error: any)
+  {
+    if (error.code === 'auth/invalid-credential') {
+        return { message: 'Invalid email or password.' };
+    }
+    return { message: 'An unknown error occurred during login.' };
   }
   
-  redirect('/dashboard');
+  return { success: true, message: 'Login successful!' };
 }
 
 export async function logoutAction() {

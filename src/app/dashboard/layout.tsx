@@ -3,7 +3,7 @@
 import { useUser } from '@/firebase';
 import { useRouter } from 'next/navigation';
 import React, { useEffect } from 'react';
-import { BarChart, History, Home, Loader2, Menu, MessageCircle, ScanText, Shield } from 'lucide-react';
+import { BarChart, History, Loader2, Menu, MessageCircle, ScanText, ShieldCheck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';
 import Link from 'next/link';
@@ -11,6 +11,7 @@ import { cn } from '@/lib/utils';
 import { usePathname } from 'next/navigation';
 import { UserNav } from '@/components/UserNav';
 import { Logo } from '@/components/Logo';
+import { useAdmin } from '@/hooks/useAdmin';
 
 const navItems = [
   { href: '/dashboard/scan', label: 'Scan', icon: ScanText },
@@ -19,10 +20,40 @@ const navItems = [
   { href: '/dashboard/feedback', label: 'Feedback', icon: MessageCircle },
 ];
 
+const adminNavItem = { href: '/dashboard/admin', label: 'Admin', icon: ShieldCheck };
+
+// A new component for the nav to use the hook
+function MainNav() {
+    const pathname = usePathname();
+    const { isAdmin, isLoading } = useAdmin();
+
+    const allNavItems = [...navItems];
+    if (!isLoading && isAdmin) {
+        allNavItems.push(adminNavItem);
+    }
+
+    return (
+        <nav className="grid items-start px-2 text-sm font-medium lg:px-4">
+            {allNavItems.map((item) => (
+                <Link
+                key={item.label}
+                href={item.href}
+                className={cn(
+                    'flex items-center gap-3 rounded-lg px-3 py-2 text-muted-foreground transition-all hover:text-primary',
+                    pathname.startsWith(item.href) && 'bg-muted text-primary'
+                )}
+                >
+                <item.icon className="h-4 w-4" />
+                {item.label}
+                </Link>
+            ))}
+        </nav>
+    );
+}
+
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   const { user, isUserLoading: loading } = useUser();
   const router = useRouter();
-  const pathname = usePathname();
 
   useEffect(() => {
     if (!loading && !user) {
@@ -38,23 +69,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     );
   }
 
-  const sidebarContent = (
-    <nav className="grid items-start px-2 text-sm font-medium lg:px-4">
-      {navItems.map((item) => (
-        <Link
-          key={item.label}
-          href={item.href}
-          className={cn(
-            'flex items-center gap-3 rounded-lg px-3 py-2 text-muted-foreground transition-all hover:text-primary',
-            pathname === item.href && 'bg-muted text-primary'
-          )}
-        >
-          <item.icon className="h-4 w-4" />
-          {item.label}
-        </Link>
-      ))}
-    </nav>
-  );
+  const sidebarContent = <MainNav />;
 
   return (
     <div className="grid min-h-screen w-full md:grid-cols-[220px_1fr] lg:grid-cols-[280px_1fr]">
@@ -100,3 +115,5 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     </div>
   );
 }
+
+    

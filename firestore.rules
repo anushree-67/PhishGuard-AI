@@ -2,19 +2,21 @@
  * This ruleset enforces a strict user-ownership model for the PhishGuard AI application.
  *
  * Core Philosophy:
- * Every piece of data is owned by a specific user and is inaccessible to any other user. This provides
+ * Every piece of data is owned by a specific user and is inaccessible to any other user, with the
+ * exception of administrators who have read-only access to specific aggregated data. This provides
  * a strong security baseline, preventing data leakage and unauthorized access between accounts.
  *
  * Data Structure:
  * All user-specific data is hierarchically organized under the `/users/{userId}` collection. This includes
  * user profiles, scan histories, scan details, and feedback. This structure allows for simple and
- * powerful path-based security rules.
+ * powerful path-based security rules. A separate `/roles` collection manages admin privileges, and an
+ * `/adminStats` collection holds anonymized global data.
  *
  * Key Security Decisions:
  * - User Isolation: A user can only ever access data located under their own unique ID path (e.g., `/users/THEIR_OWN_UID/...`).
- * - No User Enumeration: Listing documents in the top-level `/users` collection is explicitly forbidden to protect user privacy.
- * - Authorization-First Validation: Data validation is focused on fields critical for authorization (like `userId`) to ensure
- *   security without restricting frontend development flexibility.
+ * - Admin Access: Users with an 'admin' role can read from the `/adminStats` collection.
+ * - No User Enumeration: Listing documents in the top-level `/users` or `/roles` collections is explicitly forbidden.
+ * - Client-Side Writes: Writes are restricted to a user's own documents or are disabled entirely for aggregated data collections.
  *
  * Denormalization for Authorization:
  * Following the application's design, this ruleset relies on denormalized `userId` fields within nested documents
@@ -41,6 +43,16 @@ service cloud.firestore {
      */
     function isOwner(userId) {
       return isSignedIn() && request.auth.uid == userId;
+    }
+
+    /**
+     * Checks if the current user has an admin role.
+     * Looks for a document in the 'roles' collection with the user's UID
+     * and a field 'isAdmin' set to true.
+     */
+    function isAdmin() {
+      return isSignedIn() && exists(/databases/$(database)/documents/roles/$(request.auth.uid)) &&
+             get(/databases/$(database)/documents/roles/$(request.auth.uid)).data.isAdmin == true;
     }
 
     /**
@@ -163,5 +175,31 @@ service cloud.firestore {
       allow update: if isOwner(userId) && isExistingDoc() && isMaintainingOwnership();
       allow delete: if isOwner(userId) && isExistingDoc();
     }
+
+    /**
+     * @description Rules for role management.
+     * @path /roles/{userId}
+     * @allow (read) A user can read their own role, and admins can read any role.
+     * @deny (write) Client-side writes are disallowed for security. Roles must be assigned server-side or manually.
+     * @principle Separates role data and restricts modification to trusted environments.
+     */
+    match /roles/{userId} {
+      allow get: if isOwner(userId) || isAdmin();
+      allow list: if false; // Prevent enumeration of all user roles.
+      allow write: if false;
+    }
+
+    /**
+     * @description Rules for aggregated admin statistics.
+     * @path /adminStats/{document=**}
+     * @allow (read) Only users with an admin role can read these global statistics.
+     * @deny (write) Client-side writes are disabled. This data should be managed by a backend process.
+     * @principle Protects sensitive global data and ensures data integrity.
+     */
+    match /adminStats/{document=**} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
   }
 }
+    

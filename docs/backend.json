@@ -215,6 +215,60 @@
         "label",
         "createdAt"
       ]
+    },
+    "Role": {
+      "title": "Role",
+      "type": "object",
+      "description": "Defines user roles for access control.",
+      "properties": {
+        "isAdmin": {
+          "type": "boolean",
+          "description": "Indicates if the user has administrative privileges."
+        }
+      },
+      "required": [
+        "isAdmin"
+      ]
+    },
+    "AdminScanSummary": {
+      "title": "AdminScanSummary",
+      "type": "object",
+      "description": "Aggregated summary of all scans.",
+      "properties": {
+        "totalScans": {
+          "type": "number"
+        },
+        "riskDistribution": {
+          "type": "object",
+          "properties": {
+            "Low": {
+              "type": "number"
+            },
+            "Medium": {
+              "type": "number"
+            },
+            "High": {
+              "type": "number"
+            },
+            "Critical": {
+              "type": "number"
+            }
+          }
+        }
+      }
+    },
+    "AdminTopDomain": {
+      "title": "AdminTopDomain",
+      "type": "object",
+      "description": "Represents a suspicious domain and its occurrence count.",
+      "properties": {
+        "domain": {
+          "type": "string"
+        },
+        "count": {
+          "type": "number"
+        }
+      }
     }
   },
   "auth": {
@@ -328,8 +382,52 @@
             }
           ]
         }
+      },
+      {
+        "path": "/roles/{userId}",
+        "definition": {
+          "entityName": "Role",
+          "schema": {
+            "$ref": "#/backend/entities/Role"
+          },
+          "description": "Stores user roles for role-based access control. Documents are keyed by user ID.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique identifier of the user whose role is being defined."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/adminStats/summary",
+        "definition": {
+          "entityName": "AdminScanSummary",
+          "schema": {
+            "$ref": "#/backend/entities/AdminScanSummary"
+          },
+          "description": "A singleton document containing aggregated, anonymized statistics for all scans across the platform.",
+          "params": []
+        }
+      },
+      {
+        "path": "/adminStats/topDomains/{domainId}",
+        "definition": {
+          "entityName": "AdminTopDomain",
+          "schema": {
+            "$ref": "#/backend/entities/AdminTopDomain"
+          },
+          "description": "A collection where each document represents a suspicious domain and its detection count.",
+          "params": [
+            {
+              "name": "domainId",
+              "description": "A unique ID representing the tracked domain."
+            }
+          ]
+        }
       }
     ],
-    "reasoning": "The Firestore data structure for PhishGuard AI is designed following the core principles of Authorization Independence, Structural Segregation, and Access Modeling, prioritizing security and debuggability. All user-specific data is organized hierarchically under a `/users/{userId}` root collection. This establishes clear ownership and enables robust, path-based security rules.\n\n**Authorization Independence (Strategy A):**\nTo eliminate the need for `get()` calls in security rules, crucial for atomic operations and avoiding complex dependencies, the `userId` of the parent `User` is denormalized into all documents within their subcollections (`scans`, `feedback`).\n\nSpecifically:\n*   **User:** The user's own document at `/users/{userId}` is directly accessible via `request.auth.uid == userId`.\n*   **Scan:** Each `Scan` document in `/users/{userId}/scans/{scanId}` explicitly includes a `userId` field, which matches the `{userId}` in the path. This allows rules to check `request.auth.uid == resource.data.userId` directly, or `request.auth.uid == userId` from the path wildcard.\n*   **ScanUrl & ScanReason:** These subcollections (`/users/{userId}/scans/{scanId}/scanUrls/{scanUrlId}` and `/users/{userId}/scans/{scanId}/scanReasons/{scanReasonId}`) are deeply nested. To avoid fetching the parent `Scan` document, each `ScanUrl` and `ScanReason` document will include a denormalized `userId` field (in addition to `scanId`). This ensures that authorization can be determined solely by inspecting the document itself and the request's authentication context (`request.auth.uid == resource.data.userId`), making rules simple and efficient.\n*   **Feedback:** `Feedback` documents in `/users/{userId}/feedback/{feedbackId}` already contain `userId` as per the schema, making them directly authorized via `request.auth.uid == resource.data.userId`.\n\n**QAPs (Rules are not Filters) (Strategy B & C):**\nThe structural segregation (Strategy B) and consistent access modeling (Strategy C) directly support QAPs. By storing all user-owned data under `/users/{userId}/...`, security rules can enforce that `request.auth.uid` must match the `{userId}` wildcard in the path. For example, a `list` operation on `/users/{userId}/scans` will only ever return documents belonging to `request.auth.uid` because the security rules will prevent access to any other user's path. This ensures that unauthorized data is never accidentally returned or leaked, as the rules act as a gatekeeper on the path itself, not as filters on data after retrieval. All documents within a collection (e.g., `scans` for a particular user) share the same security posture (owned by that user), simplifying rule logic and making `list` queries secure and efficient."
+    "reasoning": "The Firestore data structure for PhishGuard AI is designed following the core principles of Authorization Independence, Structural Segregation, and Access Modeling, prioritizing security and debuggability. All user-specific data is organized hierarchically under a `/users/{userId}` root collection. This establishes clear ownership and enables robust, path-based security rules.\n\n**Authorization Independence (Strategy A):**\nTo eliminate the need for `get()` calls in security rules, crucial for atomic operations and avoiding complex dependencies, the `userId` of the parent `User` is denormalized into all documents within their subcollections (`scans`, `feedback`).\n\nSpecifically:\n*   **User:** The user's own document at `/users/{userId}` is directly accessible via `request.auth.uid == userId`.\n*   **Scan:** Each `Scan` document in `/users/{userId}/scans/{scanId}` explicitly includes a `userId` field, which matches the `{userId}` in the path. This allows rules to check `request.auth.uid == resource.data.userId` directly, or `request.auth.uid == userId` from the path wildcard.\n*   **ScanUrl & ScanReason:** These subcollections (`/users/{userId}/scans/{scanId}/scanUrls/{scanUrlId}` and `/users/{userId}/scans/{scanId}/scanReasons/{scanReasonId}`) are deeply nested. To avoid fetching the parent `Scan` document, each `ScanUrl` and `ScanReason` document will include a denormalized `userId` field (in addition to `scanId`). This ensures that authorization can be determined solely by inspecting the document itself and the request's authentication context (`request.auth.uid == resource.data.userId`), making rules simple and efficient.\n*   **Feedback:** `Feedback` documents in `/users/{userId}/feedback/{feedbackId}` already contain `userId` as per the schema, making them directly authorized via `request.auth.uid == resource.data.userId`.\n\n**Role-Based Access Control & Admin Data:**\n*   A `/roles/{userId}` collection is introduced to manage administrative privileges. Security rules use a helper function (`isAdmin()`) that performs a lookup in this collection to grant access to admin-only resources. This avoids embedding roles in user documents, keeping auth-related data separate.\n*   A top-level `/adminStats` collection is defined to hold anonymized, aggregated data for the admin dashboard. Security rules restrict read access to users with an 'admin' role, ensuring sensitive global metrics are protected. Write access is disabled from the client, as this data should only be populated by a trusted backend process (e.g., a Cloud Function).\n\n**QAPs (Rules are not Filters) (Strategy B & C):**\nThe structural segregation (Strategy B) and consistent access modeling (Strategy C) directly support QAPs. By storing all user-owned data under `/users/{userId}/...`, security rules can enforce that `request.auth.uid` must match the `{userId}` wildcard in the path. For example, a `list` operation on `/users/{userId}/scans` will only ever return documents belonging to `request.auth.uid` because the security rules will prevent access to any other user's path. This ensures that unauthorized data is never accidentally returned or leaked, as the rules act as a gatekeeper on the path itself, not as filters on data after retrieval. All documents within a collection (e.g., `scans` for a particular user) share the same security posture (owned by that user), simplifying rule logic and making `list` queries secure and efficient."
   }
 }
+    
